@@ -1,4 +1,4 @@
-fn main() {
-    println!("Hello from Rust!");
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    sli::run()
 }
 
