@@ -1,9 +1,9 @@
 pub mod config;
 
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use config::{Config, Repository};
 use std::fs;
-use std::io;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -47,7 +47,7 @@ pub enum AddResources {
     },
 }
 
-pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+pub fn run() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
@@ -68,22 +68,19 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         Commands::Add { resource } => match resource {
             AddResources::Repo { path, name } => {
                 let absolute_path = fs::canonicalize(&path)
-                    .map_err(|e| io::Error::new(
-                        io::ErrorKind::NotFound,
-                        format!("Failed to resolve path '{}': {}", path.to_string_lossy(), e)
-                    ))?;
+                    .with_context(|| format!("Failed to resolve path '{}'", path.to_string_lossy()))?;
 
                 if !absolute_path.is_dir() {
-                    return Err(format!("Path '{}' is not a directory", absolute_path.to_string_lossy()).into());
+                    bail!("Path '{}' is not a directory", absolute_path.to_string_lossy());
                 }
 
                 // Check if it's a git repository
                 let git_dir = absolute_path.join(".git");
                 if !git_dir.exists() {
-                    return Err(format!(
+                    bail!(
                         "Path '{}' is not a git repository (missing .git directory)",
                         absolute_path.to_string_lossy()
-                    ).into());
+                    );
                 }
 
                 // Resolve name
@@ -92,7 +89,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     None => {
                         absolute_path
                             .file_name()
-                            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Could not determine repository name from path"))?
+                            .context("Could not determine repository name from path")?
                             .to_string_lossy()
                             .into_owned()
                     }
@@ -102,10 +99,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
                 // Check for duplicates
                 if config.repositories.iter().any(|r| r.name == repo_name) {
-                    return Err(format!("Repository with name '{}' is already registered", repo_name).into());
+                    bail!("Repository with name '{}' is already registered", repo_name);
                 }
                 if config.repositories.iter().any(|r| r.path == absolute_path) {
-                    return Err(format!("Repository at path '{}' is already registered", absolute_path.to_string_lossy()).into());
+                    bail!("Repository at path '{}' is already registered", absolute_path.to_string_lossy());
                 }
 
                 let new_repo = Repository {
@@ -123,3 +120,4 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+

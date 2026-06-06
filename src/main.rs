@@ -1,4 +1,8 @@
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    sli::run()
+fn main() {
+    if let Err(e) = sli::run() {
+        eprintln!("Error: {:#}", e);
+        std::process::exit(1);
+    }
 }
+
 
