@@ -50,6 +50,6 @@ impl Config {
     }
 }
 
-
-
-
+pub fn get_config() {
+    println!("Getting config");
+}
